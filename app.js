@@ -12,6 +12,9 @@
 (function () {
   'use strict';
 
+  // Skolappar's snippet (kotten.js from skolappar.org) counts rounds for class mode; nothing else is sent
+  const report = (name, value) => window.skolappar?.event(name, value);
+
   var cv = document.getElementById('c');
   var ctx = cv.getContext('2d');
   var errs = [];
@@ -57,7 +60,7 @@
     ratt: 0,              /* index i G.kort för undantaget */
     klar: [false, false, false, false, false, false],
     klarNu: false, klarT: 0,
-    fel: 0, skak: -1, skakT: 0, hint: 0,
+    fel: 0, skak: -1, skakT: 0, hint: 0, forsta: 0,
     pause: 0, glomd: null,
     gnistor: [], flyg: [],
     festVal: -1, festT: 0,
@@ -183,6 +186,8 @@
     G.fas = 'spel';
     G.klar = [false, false, false, false, false, false];
     G.gnistor = []; G.flyg = []; G.festVal = -1; G.festT = 0;
+    G.forsta = 0;
+    report('round_start');   // a round = the six questions, up to the party
     nyRunda(0);
   }
 
@@ -190,6 +195,7 @@
     if (G.klarNu) return;
     G.klarNu = true; G.klarT = 0;
     G.klar[G.runda] = true;
+    if (G.fel === 0) G.forsta++;
     G.hint = 0;
     plats();
     say(RU[G.runda].forkl, true);
@@ -207,6 +213,7 @@
 
   function felSvar(i) {
     G.fel++;
+    report('hint');   // the wrong thing: the child looks again
     G.skak = i; G.skakT = 0.45;
     mjukNej();
     if (G.fel === 1) say('Titta igen!', true);
@@ -221,6 +228,8 @@
   }
 
   function tillFest() {
+    /* update() can call this again on every frame of the party; the round ends once */
+    if (G.fas !== 'fest') report('round_done', Math.round(100 * G.forsta / RU.length));
     G.fas = 'fest';
     G.festVal = -1; G.festT = 0;
     G.pause = 0; G.glomd = null;
