@@ -154,11 +154,15 @@
     /* stjärnornas mål uppe till höger */
     var r = clamp(topBar * 0.21, 8, 16), g2 = r * 2.45;
     var x0 = W - m - r - 5 * g2;
-    L.stjar = [];
-    for (var k = 0; k < 6; k++) L.stjar.push({ x: x0 + k * g2, y: topBar * 0.5, r: r });
-    /* högtalaren: uppläsningen kan höras igen (till vänster om stjärnorna) */
     var spkR = clamp(topBar * 0.30, 14, 22);
-    L.spk = { x: x0 - spkR * 2.0, y: topBar * 0.5, r: spkR };
+    /* smal skärm: rubriken får inte plats bredvid högtalaren och stjärnorna –
+       då står den på en egen rad under dem */
+    L.titelRad = (x0 - spkR * 3 - Math.max(m, 78) - 12) < 170;
+    var radY = L.titelRad ? topBar * 0.36 : topBar * 0.5;
+    L.stjar = [];
+    for (var k = 0; k < 6; k++) L.stjar.push({ x: x0 + k * g2, y: radY, r: r });
+    /* högtalaren: uppläsningen kan höras igen (till vänster om stjärnorna) */
+    L.spk = { x: x0 - spkR * 2.0, y: radY, r: spkR };
   }
 
   /* ---------------- spelgång ---------------- */
@@ -228,9 +232,12 @@
   }
 
   function tillFest() {
-    /* update() can call this again on every frame of the party; the round ends once */
-    if (G.fas !== 'fest') report('round_done', Math.round(100 * G.forsta / RU.length));
+    /* the party starts once: update() would otherwise call this on every frame
+       (confetti, fanfare and voice again and again) */
+    if (G.fas === 'fest') return;
+    report('round_done', Math.round(100 * G.forsta / RU.length));
     G.fas = 'fest';
+    G.klarNu = false; G.klarT = 0;
     G.festVal = -1; G.festT = 0;
     G.pause = 0; G.glomd = null;
     fanfar();
@@ -607,13 +614,25 @@
       ctx.restore();
     },
     kudde: function () {
-      rr(16, 34, 68, 44, 16, '#a9c7e0');
-      rr(22, 40, 56, 32, 12, '#bcd6ea');
-      pol([[16, 38], [24, 34], [20, 46]], '#8fb3d4');
-      pol([[84, 38], [76, 34], [80, 46]], '#8fb3d4');
-      ctx.strokeStyle = '#8fb3d4'; ctx.lineWidth = 1.8;
-      ctx.beginPath(); ctx.moveTo(24, 76); ctx.lineTo(76, 36); ctx.stroke();
-      circ(50, 56, 4, '#f4f9fd');
+      /* en mjuk kudde: spetsiga hörn, inåtbuktande kanter, veck från hörnen */
+      function form(d) {
+        ctx.beginPath();
+        ctx.moveTo(12 + d, 30 + d);
+        ctx.quadraticCurveTo(50, 38 + d, 88 - d, 30 + d);
+        ctx.quadraticCurveTo(80 - d, 56, 88 - d, 82 - d);
+        ctx.quadraticCurveTo(50, 74 - d, 12 + d, 82 - d);
+        ctx.quadraticCurveTo(20 + d, 56, 12 + d, 30 + d);
+        ctx.closePath();
+      }
+      ell(50, 84, 34, 4, 'rgba(30,46,40,0.12)');
+      form(0); ctx.fillStyle = '#9fc0de'; ctx.fill();
+      form(4); ctx.fillStyle = '#bcd6ea'; ctx.fill();
+      ell(44, 50, 18, 8, 'rgba(255,255,255,0.35)', -0.15);
+      ctx.strokeStyle = '#8fb3d4'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+      [[16, 34, 26, 42], [84, 34, 74, 42], [84, 78, 74, 70], [16, 78, 26, 70]].forEach(function (v) {
+        ctx.beginPath(); ctx.moveTo(v[0], v[1]); ctx.lineTo(v[2], v[3]); ctx.stroke();
+      });
+      circ(50, 56, 2.6, '#8fb3d4');
     }
   };
 
@@ -690,7 +709,7 @@
       if (fylld) {
         circ(s.x, s.y, s.r, COL.star);
         ctx.save();
-        ctx.translate(s.x, s.y); ctx.scale(s.r * 0.052, s.r * 0.052);
+        ctx.translate(s.x, s.y); ctx.scale(s.r * 0.0072, s.r * 0.0072);
         ctx.beginPath();
         for (var k = 0; k < 10; k++) {
           var a = -Math.PI / 2 + k * Math.PI / 5;
@@ -716,13 +735,14 @@
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillStyle = COL.ink;
     var txt = 'Vilken hör inte hit?';
-    var tx = Math.max(L.m, 78);
+    var tx = Math.max(L.m, 78), ty = L.topBar * 0.5;
     var maxW = (L.spk ? L.spk.x - L.spk.r : L.stjar[0].x - L.stjar[0].r) - tx - 12;
+    if (L.titelRad) { ctx.textAlign = 'center'; tx = W / 2; ty = L.topBar * 0.8; maxW = W - 2 * L.m; }
     while (ctx.measureText(txt).width > maxW && ts > 11) {
       ts -= 1;
       ctx.font = '800 ' + ts + 'px "Trebuchet MS", ui-rounded, system-ui, sans-serif';
     }
-    ctx.fillText(txt, tx, L.topBar * 0.5);
+    ctx.fillText(txt, tx, ty);
     ctx.restore();
     drawStjar(t);
   }
